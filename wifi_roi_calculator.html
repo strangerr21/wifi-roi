@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Central Group Wi-Fi ROI Calculator</title>
+
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-50">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    const CentralWiFiROI = () => {
+      const [inputs, setInputs] = useState({
+        malls: 25,
+        supermarkets: 25,
+        cstores: 25,
+        mallSize: 538195,
+        supermarketSize: 26910,
+        cstoreSize: 1615,
+        annualLicense: 45000,
+        oneTimeFee: 13500,
+        apCost: 4100,
+        apPerMall: 50,
+        apPerSupermarket: 8,
+        apPerCstore: 2,
+        mallMarketingSavings: 135000,
+        mallOperationalSavings: 82000,
+        supermarketMarketingSavings: 22000,
+        supermarketOperationalSavings: 13500,
+        cstoreMarketingSavings: 8200,
+        cstoreOperationalSavings: 5500,
+        mallRevenueUplift: 270000,
+        supermarketRevenueUplift: 41000,
+        cstoreRevenueUplift: 13500,
+        years: 5
+      });
+
+      const handleInputChange = (field, value) => {
+        setInputs(prev => ({
+          ...prev,
+          [field]: parseFloat(value) || 0
+        }));
+      };
+
+      const calculateCategory = (storeCount, apCount, marketingSavings, opSavings, revenueUplift) => {
+        const hardwareCost = storeCount * apCount * inputs.apCost;
+        const totalOneTime = (storeCount * inputs.oneTimeFee) + hardwareCost;
+        const annualLicenseCost = storeCount * inputs.annualLicense;
+        const annualSavings = storeCount * (marketingSavings + opSavings);
+        const annualRevenueUplift = storeCount * revenueUplift;
+        const annualNetBenefit = annualSavings + annualRevenueUplift - annualLicenseCost;
+
+        let cumulative = -totalOneTime;
+        let paybackYear = null;
+
+        for (let year = 1; year <= inputs.years; year++) {
+          cumulative += annualNetBenefit;
+          if (paybackYear === null && cumulative > 0) {
+            paybackYear = year;
+          }
+        }
+
+        const totalBenefit = (annualNetBenefit * inputs.years) - totalOneTime;
+        const roi = (totalBenefit / totalOneTime) * 100;
+
+        return {
+          hardwareCost,
+          totalOneTime,
+          annualLicenseCost,
+          annualSavings,
+          annualRevenueUplift,
+          annualNetBenefit,
+          totalBenefit,
+          roi,
+          paybackYear: paybackYear || '>5'
+        };
+      };
+
+      const malls = calculateCategory(
+        inputs.malls,
+        inputs.apPerMall,
+        inputs.mallMarketingSavings,
+        inputs.mallOperationalSavings,
+        inputs.mallRevenueUplift
+      );
+
+      const supermarkets = calculateCategory(
+        inputs.supermarkets,
+        inputs.apPerSupermarket,
+        inputs.supermarketMarketingSavings,
+        inputs.supermarketOperationalSavings,
+        inputs.supermarketRevenueUplift
+      );
+
+      const cstores = calculateCategory(
+        inputs.cstores,
+        inputs.apPerCstore,
+        inputs.cstoreMarketingSavings,
+        inputs.cstoreOperationalSavings,
+        inputs.cstoreRevenueUplift
+      );
+
+      const totals = {
+        hardwareCost: malls.hardwareCost + supermarkets.hardwareCost + cstores.hardwareCost,
+        totalOneTime: malls.totalOneTime + supermarkets.totalOneTime + cstores.totalOneTime,
+        annualLicenseCost: malls.annualLicenseCost + supermarkets.annualLicenseCost + cstores.annualLicenseCost,
+        annualSavings: malls.annualSavings + supermarkets.annualSavings + cstores.annualSavings,
+        annualRevenueUplift: malls.annualRevenueUplift + supermarkets.annualRevenueUplift + cstores.annualRevenueUplift,
+        annualNetBenefit: malls.annualNetBenefit + supermarkets.annualNetBenefit + cstores.annualNetBenefit,
+        totalBenefit: malls.totalBenefit + supermarkets.totalBenefit + cstores.totalBenefit,
+      };
+
+      totals.roi = (totals.totalBenefit / totals.totalOneTime) * 100;
+
+      const formatCurrency = (num) => {
+        return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      };
+
+      const InputSection = ({ title, children }) => (
+        <div className="mb-6 bg-blue-50 p-4 rounded-lg">
+          <h3 className="font-bold text-lg mb-3 text-blue-900">{title}</h3>
+          {children}
+        </div>
+      );
+
+      const InputField = ({ label, value, field, prefix = '' }) => (
+        <div className="mb-2">
+          <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+          <div className="flex items-center">
+            {prefix && <span className="mr-2 text-gray-600">{prefix}</span>}
+            <input
+              type="number"
+              value={value}
+              onChange={(e) => handleInputChange(field, e.target.value)}
+              className="border border-gray-300 rounded px-3 py-2 w-full focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+        </div>
+      );
+
+      const ResultRow = ({ label, value, highlight = false, isPercentage = false }) => (
+        <div className={`flex justify-between py-2 border-b ${highlight ? 'font-bold bg-green-50 px-2' : ''}`}>
+          <span className={highlight ? 'text-green-900' : 'text-gray-700'}>{label}</span>
+          <span className={highlight ? 'text-green-900' : 'text-gray-900'}>
+            {isPercentage ? `${value.toFixed(1)}%` : formatCurrency(value)}
+          </span>
+        </div>
+      );
+
+      const CategoryResults = ({ title, data }) => {
+        const storeCount = title === 'Malls' ? inputs.malls : title === 'Supermarkets' ? inputs.supermarkets : inputs.cstores;
+        return (
+          <div className="mb-6">
+            <h4 className="font-bold text-md mb-3 text-gray-800 bg-gray-100 p-2 rounded">{title}</h4>
+            <ResultRow label="Hardware Cost (One-time)" value={data.hardwareCost} />
+            <ResultRow label="Setup Fees (One-time)" value={inputs.oneTimeFee * storeCount} />
+            <ResultRow label="Total Initial Investment" value={data.totalOneTime} highlight />
+            <ResultRow label="Annual License Cost" value={data.annualLicenseCost} />
+            <ResultRow label="Annual Operational Savings" value={data.annualSavings} />
+            <ResultRow label="Annual Revenue Uplift" value={data.annualRevenueUplift} />
+            <ResultRow label="Annual Net Benefit" value={data.annualNetBenefit} highlight />
+            <ResultRow label={`Total ${inputs.years}-Year Benefit`} value={data.totalBenefit} highlight />
+            <ResultRow label={`${inputs.years}-Year ROI`} value={data.roi} highlight isPercentage />
+            <div className="flex justify-between py-2 font-bold text-purple-700">
+              <span>Payback Period</span>
+              <span>{data.paybackYear} years</span>
+            </div>
+          </div>
+        );
+      };
+
+      return (
+        <div className="max-w-7xl mx-auto p-6 bg-white shadow-sm rounded-lg">
+          <div className="mb-6">
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Central Group Wi-Fi ROI Model</h1>
+            <p className="text-gray-600">Editable financial analysis for Wi-Fi deployment across store formats (USD)</p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div>
+              <h2 className="text-2xl font-bold mb-4 text-gray-800">Inputs</h2>
+
+              <InputSection title="Store Count">
+                <InputField label="Number of Malls" value={inputs.malls} field="malls" />
+                <InputField label="Number of Supermarkets" value={inputs.supermarkets} field="supermarkets" />
+                <InputField label="Number of C-Stores" value={inputs.cstores} field="cstores" />
+              </InputSection>
+
+              <InputSection title="Average Store Sizes (sq ft)">
+                <InputField label="Mall Size" value={inputs.mallSize} field="mallSize" />
+                <InputField label="Supermarket Size" value={inputs.supermarketSize} field="supermarketSize" />
+                <InputField label="C-Store Size" value={inputs.cstoreSize} field="cstoreSize" />
+              </InputSection>
+
+              <InputSection title="Pricing & Hardware">
+                <InputField label="Annual Wi-Fi License ($)" value={inputs.annualLicense} field="annualLicense" prefix="$" />
+                <InputField label="One-Time Setup Fee ($)" value={inputs.oneTimeFee} field="oneTimeFee" prefix="$" />
+                <InputField label="Cost per Access Point ($)" value={inputs.apCost} field="apCost" prefix="$" />
+                <InputField label="APs per Mall" value={inputs.apPerMall} field="apPerMall" />
+                <InputField label="APs per Supermarket" value={inputs.apPerSupermarket} field="apPerSupermarket" />
+                <InputField label="APs per C-Store" value={inputs.apPerCstore} field="apPerCstore" />
+              </InputSection>
+
+              <InputSection title="Annual Savings per Store ($)">
+                <div className="grid grid-cols-2 gap-2">
+                  <InputField label="Mall - Marketing" value={inputs.mallMarketingSavings} field="mallMarketingSavings" />
+                  <InputField label="Mall - Operations" value={inputs.mallOperationalSavings} field="mallOperationalSavings" />
+                  <InputField label="Supermarket - Marketing" value={inputs.supermarketMarketingSavings} field="supermarketMarketingSavings" />
+                  <InputField label="Supermarket - Operations" value={inputs.supermarketOperationalSavings} field="supermarketOperationalSavings" />
+                  <InputField label="C-Store - Marketing" value={inputs.cstoreMarketingSavings} field="cstoreMarketingSavings" />
+                  <InputField label="C-Store - Operations" value={inputs.cstoreOperationalSavings} field="cstoreOperationalSavings" />
+                </div>
+              </InputSection>
+
+              <InputSection title="Annual Revenue Uplift per Store ($)">
+                <InputField label="Mall Revenue Increase" value={inputs.mallRevenueUplift} field="mallRevenueUplift" />
+                <InputField label="Supermarket Revenue Increase" value={inputs.supermarketRevenueUplift} field="supermarketRevenueUplift" />
+                <InputField label="C-Store Revenue Increase" value={inputs.cstoreRevenueUplift} field="cstoreRevenueUplift" />
+              </InputSection>
+
+              <InputSection title="Analysis Period">
+                <InputField label="Number of Years" value={inputs.years} field="years" />
+              </InputSection>
+            </div>
+
+            <div>
+              <h2 className="text-2xl font-bold mb-4 text-gray-800">Financial Analysis</h2>
+
+              <CategoryResults title="Malls" data={malls} />
+              <CategoryResults title="Supermarkets" data={supermarkets} />
+              <CategoryResults title="C-Stores" data={cstores} />
+
+              <div className="mt-8 bg-gradient-to-r from-green-100 to-blue-100 p-6 rounded-lg">
+                <h3 className="text-2xl font-bold mb-4 text-gray-900">Total Portfolio Summary</h3>
+                <ResultRow label="Total Initial Investment" value={totals.totalOneTime} highlight />
+                <ResultRow label="Total Annual License Cost" value={totals.annualLicenseCost} />
+                <ResultRow label="Total Annual Savings" value={totals.annualSavings} />
+                <ResultRow label="Total Annual Revenue Uplift" value={totals.annualRevenueUplift} />
+                <ResultRow label="Total Annual Net Benefit" value={totals.annualNetBenefit} highlight />
+                <ResultRow label={`Total ${inputs.years}-Year Net Benefit`} value={totals.totalBenefit} highlight />
+                <ResultRow label={`Portfolio ${inputs.years}-Year ROI`} value={totals.roi} highlight isPercentage />
+              </div>
+
+              <div className="mt-6 p-4 bg-yellow-50 border border-yellow-200 rounded">
+                <h4 className="font-bold text-yellow-900 mb-2">Key Insights</h4>
+                <ul className="text-sm text-yellow-800 space-y-1">
+                  <li>• Total stores: {inputs.malls + inputs.supermarkets + inputs.cstores}</li>
+                  <li>• Total access points: {(inputs.malls * inputs.apPerMall) + (inputs.supermarkets * inputs.apPerSupermarket) + (inputs.cstores * inputs.apPerCstore)}</li>
+                  <li>• Annual net cash flow: {formatCurrency(totals.annualNetBenefit)}</li>
+                  <li>• Break-even point: ~{Math.ceil(totals.totalOneTime / totals.annualNetBenefit * 12)} months</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<CentralWiFiROI />, document.getElementById('root'));
+  </script>
+</body>
+</html>
